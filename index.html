@@ -42,13 +42,55 @@
         <canvas id="gameCanvas" width="720" height="720" aria-label="Cyber Maze game board"></canvas>
 
         <div id="overlay" class="overlay visible">
-          <div class="panel">
-            <p class="eyebrow">SYSTEM READY</p>
-            <h2 id="overlayTitle">CYBER MAZE</h2>
-            <p id="overlayMessage" class="message">
-              Navigate the neon grid, collect data nodes, dodge firewall drones, and reach the exit portal.
+          <div id="menuPanel" class="panel panel-menu">
+            <div class="scan-sweep" aria-hidden="true"></div>
+            <p class="eyebrow">CYBER-SECURITY BREACH SIMULATOR</p>
+            <h2 class="neon-title">CYBER MAZE</h2>
+            <p class="message">
+              Infiltrate the encrypted neon grid, collect every purple data shard, dodge patrolling firewall drones, and unlock the exit portal.
             </p>
-            <button id="actionBtn" class="btn" type="button">START RUN</button>
+
+            <div class="level-select" role="group" aria-label="Level selection">
+              <span class="level-select-label">SELECT SECTOR</span>
+              <div class="level-buttons">
+                <button class="level-btn active" type="button" data-level="1">1</button>
+                <button class="level-btn" type="button" data-level="2">2</button>
+                <button class="level-btn" type="button" data-level="3">3</button>
+                <button class="level-btn" type="button" data-level="4">4</button>
+                <button class="level-btn" type="button" data-level="5">5</button>
+              </div>
+            </div>
+
+            <div class="menu-actions">
+              <button id="playBtn" class="btn btn-primary" type="button">PLAY GAME</button>
+              <button id="instructionsBtn" class="btn btn-secondary" type="button">INSTRUCTIONS</button>
+            </div>
+          </div>
+
+          <div id="instructionsPanel" class="panel hidden">
+            <div class="scan-sweep" aria-hidden="true"></div>
+            <p class="eyebrow">MISSION BRIEFING</p>
+            <h2 class="neon-title">INSTRUCTIONS</h2>
+            <ul class="instructions-list">
+              <li><strong>Move:</strong> Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow keys to navigate the maze.</li>
+              <li><strong>Collect:</strong> Gather all glowing purple data nodes to unlock the green exit portal.</li>
+              <li><strong>Evade:</strong> Starting in Sector 2, avoid pink firewall drones patrolling the corridors.</li>
+              <li><strong>Restart:</strong> Press <kbd>R</kbd> anytime to reset the current run.</li>
+            </ul>
+            <div class="menu-actions">
+              <button id="backToMenuBtn" class="btn btn-secondary" type="button">BACK TO MENU</button>
+            </div>
+          </div>
+
+          <div id="statusPanel" class="panel hidden">
+            <div class="scan-sweep" aria-hidden="true"></div>
+            <p id="statusEyebrow" class="eyebrow">SYSTEM STATUS</p>
+            <h2 id="overlayTitle" class="neon-title">SECTOR CLEARED</h2>
+            <p id="overlayMessage" class="message"></p>
+            <div class="menu-actions">
+              <button id="actionBtn" class="btn btn-primary" type="button">NEXT SECTOR</button>
+              <button id="statusMenuBtn" class="btn btn-secondary" type="button">MAIN MENU</button>
+            </div>
           </div>
         </div>
       </div>

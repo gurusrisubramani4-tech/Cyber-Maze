@@ -11,9 +11,18 @@
   const bestEl = document.getElementById("bestValue");
 
   const overlay = document.getElementById("overlay");
+  const menuPanel = document.getElementById("menuPanel");
+  const instructionsPanel = document.getElementById("instructionsPanel");
+  const statusPanel = document.getElementById("statusPanel");
+  const statusEyebrow = document.getElementById("statusEyebrow");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayMessage = document.getElementById("overlayMessage");
   const actionBtn = document.getElementById("actionBtn");
+  const playBtn = document.getElementById("playBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const statusMenuBtn = document.getElementById("statusMenuBtn");
+  const levelButtons = Array.from(document.querySelectorAll(".level-btn"));
   const restartBtn = document.getElementById("restartBtn");
 
   const BEST_KEY = "cyber_maze_best_score";
@@ -38,7 +47,8 @@
   };
 
   const state = {
-    mode: "menu", // menu | playing | level_clear | game_over
+    mode: "menu", // menu | instructions | playing | level_clear | game_over
+    selectedLevel: 1,
     level: 1,
     score: 0,
     best: Number(localStorage.getItem(BEST_KEY) || 0),
@@ -185,12 +195,27 @@
     timeEl.textContent = `${min}:${sec}`;
   }
 
+  function showPanel(panel) {
+    menuPanel.classList.toggle("hidden", panel !== "menu");
+    instructionsPanel.classList.toggle("hidden", panel !== "instructions");
+    statusPanel.classList.toggle("hidden", panel !== "status");
+    overlay.classList.add("visible");
+  }
+
+  function showMenu() {
+    state.mode = "menu";
+    state.heldKeys.clear();
+    setupLevel(state.selectedLevel);
+    showPanel("menu");
+  }
+
   function showOverlay(title, message, buttonLabel, mode) {
     state.mode = mode;
+    statusEyebrow.textContent = mode === "level_clear" ? "ACCESS GRANTED" : "SYSTEM ALERT";
     overlayTitle.textContent = title;
     overlayMessage.textContent = message;
     actionBtn.textContent = buttonLabel;
-    overlay.classList.add("visible");
+    showPanel("status");
   }
 
   function hideOverlay() {
@@ -198,11 +223,11 @@
     state.mode = "playing";
   }
 
-  function startNewRun() {
+  function startNewRun(startLevel = state.selectedLevel) {
     state.score = 0;
     state.elapsedMs = 0;
     state.heldKeys.clear();
-    setupLevel(1);
+    setupLevel(startLevel);
     hideOverlay();
   }
 
@@ -628,15 +653,34 @@
     state.heldKeys.delete(event.code);
   });
 
+  levelButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const chosen = Number(btn.dataset.level) || 1;
+      state.selectedLevel = chosen;
+      levelButtons.forEach((b) => b.classList.toggle("active", b === btn));
+      setupLevel(chosen);
+    });
+  });
+
+  playBtn.addEventListener("click", () => startNewRun(state.selectedLevel));
+
+  instructionsBtn.addEventListener("click", () => {
+    state.mode = "instructions";
+    showPanel("instructions");
+  });
+
+  backToMenuBtn.addEventListener("click", showMenu);
+  statusMenuBtn.addEventListener("click", showMenu);
+
   actionBtn.addEventListener("click", () => {
     if (state.mode === "level_clear") {
       nextLevel();
     } else {
-      startNewRun();
+      startNewRun(state.selectedLevel);
     }
   });
 
-  restartBtn.addEventListener("click", startNewRun);
+  restartBtn.addEventListener("click", () => startNewRun(state.selectedLevel));
 
   // Initialize first preview maze
   setupLevel(1);

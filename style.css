@@ -186,16 +186,38 @@ canvas {
 }
 
 .panel {
-  width: min(100%, 420px);
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 440px);
   text-align: center;
   padding: 30px 26px;
-  background: linear-gradient(160deg, rgba(8, 17, 38, 0.96), rgba(22, 12, 46, 0.92));
+  background: linear-gradient(160deg, rgba(8, 17, 38, 0.96), rgba(22, 12, 46, 0.93));
   border: 1px solid rgba(0, 229, 255, 0.55);
   border-radius: 12px;
   box-shadow:
-    inset 0 0 24px rgba(168, 85, 247, 0.12),
+    inset 0 0 24px rgba(168, 85, 247, 0.14),
     0 0 36px rgba(0, 229, 255, 0.2),
     0 0 60px rgba(168, 85, 247, 0.14);
+  animation: panelPulse 3.6s ease-in-out infinite;
+}
+
+.panel.hidden {
+  display: none;
+}
+
+.scan-sweep {
+  position: absolute;
+  inset: -40% 0 auto 0;
+  height: 60%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(0, 229, 255, 0.09),
+    rgba(168, 85, 247, 0.08),
+    transparent
+  );
+  pointer-events: none;
+  animation: scanSweep 4.2s linear infinite;
 }
 
 .eyebrow {
@@ -205,21 +227,152 @@ canvas {
   margin-bottom: 8px;
 }
 
-.panel h2 {
-  font-size: 1.65rem;
-  letter-spacing: 0.16em;
-  background: linear-gradient(90deg, var(--cyan), #7ab8ff, var(--purple-soft));
+.panel h2,
+.neon-title {
+  font-size: 1.75rem;
+  letter-spacing: 0.18em;
+  background: linear-gradient(90deg, var(--cyan), #7ab8ff, var(--purple-soft), var(--cyan));
+  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   margin-bottom: 12px;
+  animation: titleShimmer 4s linear infinite, neonFlicker 3.2s ease-in-out infinite;
 }
 
 .message {
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   line-height: 1.6;
   color: #b7cae4;
+  margin-bottom: 20px;
+}
+
+.level-select {
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  background: rgba(4, 9, 22, 0.55);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: 8px;
+}
+
+.level-select-label {
+  display: block;
+  font-size: 0.66rem;
+  letter-spacing: 0.2em;
+  color: var(--cyan);
+  margin-bottom: 10px;
+}
+
+.level-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.level-btn {
+  appearance: none;
+  width: 38px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  background: rgba(9, 19, 40, 0.85);
+  color: #b7cae4;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.level-btn:hover {
+  border-color: var(--cyan);
+  color: var(--text);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+}
+
+.level-btn.active {
+  border-color: var(--purple-soft);
+  color: var(--text);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.28), rgba(168, 85, 247, 0.36));
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.45), 0 0 10px rgba(0, 229, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.instructions-list {
+  list-style: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin-bottom: 22px;
+  padding: 14px;
+  background: rgba(4, 9, 22, 0.52);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #c2d4ea;
+}
+
+.instructions-list strong {
+  color: var(--cyan);
+}
+
+.btn-primary {
+  border-color: var(--cyan);
+}
+
+.btn-secondary {
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(168, 85, 247, 0.14);
+}
+
+@keyframes panelPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 24px rgba(168, 85, 247, 0.14),
+      0 0 32px rgba(0, 229, 255, 0.2),
+      0 0 54px rgba(168, 85, 247, 0.14);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 32px rgba(0, 229, 255, 0.16),
+      0 0 44px rgba(0, 229, 255, 0.32),
+      0 0 68px rgba(168, 85, 247, 0.26);
+  }
+}
+
+@keyframes scanSweep {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(320%);
+  }
+}
+
+@keyframes titleShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+@keyframes neonFlicker {
+  0%, 100% {
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 18px rgba(168, 85, 247, 0.55));
+  }
 }
 
 .btn {

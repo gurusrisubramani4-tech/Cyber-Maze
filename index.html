@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyber Maze</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="brand">
+        <span class="dot"></span>
+        <h1>CYBER MAZE</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">LEVEL</span>
+          <span id="levelValue" class="value">1</span>
+        </div>
+        <div class="stat">
+          <span class="label">NODES</span>
+          <span id="nodesValue" class="value">0/0</span>
+        </div>
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">TIME</span>
+          <span id="timeValue" class="value">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="label">BEST</span>
+          <span id="bestValue" class="value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="720" height="720" aria-label="Cyber Maze game board"></canvas>
+
+        <div id="overlay" class="overlay visible">
+          <div class="panel">
+            <p class="eyebrow">SYSTEM READY</p>
+            <h2 id="overlayTitle">CYBER MAZE</h2>
+            <p id="overlayMessage" class="message">
+              Navigate the neon grid, collect data nodes, dodge firewall drones, and reach the exit portal.
+            </p>
+            <button id="actionBtn" class="btn" type="button">START RUN</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <span class="hint">MOVE: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+        <span class="hint">RESTART: <kbd>R</kbd></span>
+        <button id="restartBtn" class="btn btn-small" type="button">RESTART</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

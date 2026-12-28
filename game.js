@@ -1,0 +1,583 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const levelEl = document.getElementById("levelValue");
+  const nodesEl = document.getElementById("nodesValue");
+  const scoreEl = document.getElementById("scoreValue");
+  const timeEl = document.getElementById("timeValue");
+  const bestEl = document.getElementById("bestValue");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayMessage = document.getElementById("overlayMessage");
+  const actionBtn = document.getElementById("actionBtn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const BEST_KEY = "cyber_maze_best_score";
+
+  const COLORS = {
+    bg: "#060a12",
+    gridLine: "rgba(0, 240, 255, 0.05)",
+    wall: "#0f213b",
+    wallEdge: "#00f0ff",
+    player: "#00f0ff",
+    playerCore: "#e6faff",
+    node: "#ffb800",
+    exitLocked: "#4d6078",
+    exitOpen: "#39ff88",
+    drone: "#ff2e97",
+  };
+
+  const state = {
+    mode: "menu", // menu | playing | level_clear | game_over
+    level: 1,
+    score: 0,
+    best: Number(localStorage.getItem(BEST_KEY) || 0),
+    elapsedMs: 0,
+    cols: 11,
+    rows: 11,
+    cellSize: 60,
+    grid: [],
+    player: { x: 0, y: 0, vx: 0, vy: 0 },
+    exit: { x: 0, y: 0 },
+    nodes: [],
+    collected: 0,
+    drones: [],
+    particles: [],
+    lastTime: 0,
+    moveCooldown: 0,
+    heldKeys: new Set(),
+    pulse: 0,
+  };
+
+  bestEl.textContent = String(state.best);
+
+  function createCell(x, y) {
+    return {
+      x,
+      y,
+      walls: { top: true, right: true, bottom: true, left: true },
+      visited: false,
+    };
+  }
+
+  function generateMaze(cols, rows) {
+    const grid = [];
+    for (let y = 0; y < rows; y++) {
+      const row = [];
+      for (let x = 0; x < cols; x++) {
+        row.push(createCell(x, y));
+      }
+      grid.push(row);
+    }
+
+    const stack = [];
+    const start = grid[0][0];
+    start.visited = true;
+    stack.push(start);
+
+    while (stack.length > 0) {
+      const current = stack[stack.length - 1];
+      const neighbors = [];
+      const { x, y } = current;
+
+      if (y > 0 && !grid[y - 1][x].visited) neighbors.push({ cell: grid[y - 1][x], dir: "top" });
+      if (x < cols - 1 && !grid[y][x + 1].visited) neighbors.push({ cell: grid[y][x + 1], dir: "right" });
+      if (y < rows - 1 && !grid[y + 1][x].visited) neighbors.push({ cell: grid[y + 1][x], dir: "bottom" });
+      if (x > 0 && !grid[y][x - 1].visited) neighbors.push({ cell: grid[y][x - 1], dir: "left" });
+
+      if (neighbors.length === 0) {
+        stack.pop();
+        continue;
+      }
+
+      const pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+      const next = pick.cell;
+
+      if (pick.dir === "top") {
+        current.walls.top = false;
+        next.walls.bottom = false;
+      } else if (pick.dir === "right") {
+        current.walls.right = false;
+        next.walls.left = false;
+      } else if (pick.dir === "bottom") {
+        current.walls.bottom = false;
+        next.walls.top = false;
+      } else if (pick.dir === "left") {
+        current.walls.left = false;
+        next.walls.right = false;
+      }
+
+      next.visited = true;
+      stack.push(next);
+    }
+
+    return grid;
+  }
+
+  function setupLevel(level) {
+    state.level = level;
+    const size = Math.min(19, 9 + level * 2);
+    state.cols = size;
+    state.rows = size;
+    state.cellSize = canvas.width / size;
+    state.grid = generateMaze(state.cols, state.rows);
+    state.player = { x: 0, y: 0, renderX: 0, renderY: 0 };
+    state.exit = { x: state.cols - 1, y: state.rows - 1 };
+    state.particles = [];
+    state.collected = 0;
+
+    // Place data nodes randomly on open cells excluding start & exit
+    const nodeCount = Math.min(16, 4 + level * 2);
+    const chosen = new Set(["0,0", `${state.exit.x},${state.exit.y}`]);
+    state.nodes = [];
+
+    let guard = 0;
+    while (state.nodes.length < nodeCount && guard < 500) {
+      guard++;
+      const x = Math.floor(Math.random() * state.cols);
+      const y = Math.floor(Math.random() * state.rows);
+      const key = `${x},${y}`;
+      if (!chosen.has(key)) {
+        chosen.add(key);
+        state.nodes.push({ x, y, collected: false });
+      }
+    }
+
+    // Spawn patrol drones starting on level 2
+    state.drones = [];
+    const droneCount = level >= 2 ? Math.min(4, level - 1) : 0;
+    for (let i = 0; i < droneCount; i++) {
+      const startX = Math.max(2, Math.floor((state.cols - 1) * ((i + 1) / (droneCount + 1))));
+      const startY = Math.max(2, Math.floor(Math.random() * (state.rows - 2)) + 1);
+      state.drones.push({
+        x: startX,
+        y: startY,
+        renderX: startX,
+        renderY: startY,
+        timer: 0,
+        interval: Math.max(0.26, 0.56 - level * 0.04),
+        lastDir: null,
+      });
+    }
+
+    updateHud();
+  }
+
+  function updateHud() {
+    levelEl.textContent = String(state.level);
+    nodesEl.textContent = `${state.collected}/${state.nodes.length}`;
+    scoreEl.textContent = String(state.score);
+    bestEl.textContent = String(state.best);
+
+    const totalSec = Math.floor(state.elapsedMs / 1000);
+    const min = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const sec = String(totalSec % 60).padStart(2, "0");
+    timeEl.textContent = `${min}:${sec}`;
+  }
+
+  function showOverlay(title, message, buttonLabel, mode) {
+    state.mode = mode;
+    overlayTitle.textContent = title;
+    overlayMessage.textContent = message;
+    actionBtn.textContent = buttonLabel;
+    overlay.classList.add("visible");
+  }
+
+  function hideOverlay() {
+    overlay.classList.remove("visible");
+    state.mode = "playing";
+  }
+
+  function startNewRun() {
+    state.score = 0;
+    state.elapsedMs = 0;
+    state.heldKeys.clear();
+    setupLevel(1);
+    hideOverlay();
+  }
+
+  function nextLevel() {
+    state.heldKeys.clear();
+    setupLevel(state.level + 1);
+    hideOverlay();
+  }
+
+  function saveBest() {
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem(BEST_KEY, String(state.best));
+    }
+  }
+
+  function spawnParticles(cellX, cellY, color, count = 12) {
+    const cx = (cellX + 0.5) * state.cellSize;
+    const cy = (cellY + 0.5) * state.cellSize;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 35 + Math.random() * 90;
+      state.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 2.5,
+        color,
+      });
+    }
+  }
+
+  function canMove(x, y, dir) {
+    const cell = state.grid[y]?.[x];
+    if (!cell) return false;
+    return !cell.walls[dir];
+  }
+
+  function tryMovePlayer(dir) {
+    if (state.mode !== "playing") return;
+    if (!canMove(state.player.x, state.player.y, dir)) return;
+
+    if (dir === "top") state.player.y -= 1;
+    if (dir === "right") state.player.x += 1;
+    if (dir === "bottom") state.player.y += 1;
+    if (dir === "left") state.player.x -= 1;
+
+    // Collect data nodes
+    for (const node of state.nodes) {
+      if (!node.collected && node.x === state.player.x && node.y === state.player.y) {
+        node.collected = true;
+        state.collected += 1;
+        state.score += 100 * state.level;
+        spawnParticles(node.x, node.y, COLORS.node, 14);
+        saveBest();
+        updateHud();
+      }
+    }
+
+    // Check exit
+    const allCollected = state.collected === state.nodes.length;
+    if (allCollected && state.player.x === state.exit.x && state.player.y === state.exit.y) {
+      state.score += 250 * state.level;
+      saveBest();
+      spawnParticles(state.exit.x, state.exit.y, COLORS.exitOpen, 22);
+      updateHud();
+      showOverlay(
+        `SECTOR ${state.level} CLEARED`,
+        `Exit portal breached! Score: ${state.score}. Ready for Sector ${state.level + 1}?`,
+        "NEXT SECTOR",
+        "level_clear"
+      );
+    }
+
+    checkDroneCollision();
+  }
+
+  function checkDroneCollision() {
+    if (state.mode !== "playing") return;
+    for (const drone of state.drones) {
+      if (drone.x === state.player.x && drone.y === state.player.y) {
+        spawnParticles(state.player.x, state.player.y, COLORS.drone, 24);
+        saveBest();
+        updateHud();
+        showOverlay(
+          "INTRUSION DETECTED",
+          `A firewall drone intercepted you on Sector ${state.level}. Final score: ${state.score}.`,
+          "RETRY RUN",
+          "game_over"
+        );
+        return;
+      }
+    }
+  }
+
+  function stepDrone(drone) {
+    const dirs = ["top", "right", "bottom", "left"].filter((d) =>
+      canMove(drone.x, drone.y, d)
+    );
+    if (dirs.length === 0) return;
+
+    const opposite = { top: "bottom", bottom: "top", left: "right", right: "left" };
+    const preferred = dirs.filter((d) => d !== opposite[drone.lastDir]);
+    const pool = preferred.length > 0 ? preferred : dirs;
+    const dir = pool[Math.floor(Math.random() * pool.length)];
+
+    if (dir === "top") drone.y -= 1;
+    if (dir === "right") drone.x += 1;
+    if (dir === "bottom") drone.y += 1;
+    if (dir === "left") drone.x -= 1;
+    drone.lastDir = dir;
+  }
+
+  function getHeldDirection() {
+    if (state.heldKeys.has("ArrowUp") || state.heldKeys.has("KeyW")) return "top";
+    if (state.heldKeys.has("ArrowRight") || state.heldKeys.has("KeyD")) return "right";
+    if (state.heldKeys.has("ArrowDown") || state.heldKeys.has("KeyS")) return "bottom";
+    if (state.heldKeys.has("ArrowLeft") || state.heldKeys.has("KeyA")) return "left";
+    return null;
+  }
+
+  function update(dt) {
+    state.pulse += dt * 4;
+
+    if (state.mode === "playing") {
+      state.elapsedMs += dt * 1000;
+      updateHud();
+
+      // Smooth player movement while holding a key
+      state.moveCooldown = Math.max(0, state.moveCooldown - dt);
+      const dir = getHeldDirection();
+      if (dir && state.moveCooldown === 0) {
+        tryMovePlayer(dir);
+        state.moveCooldown = 0.11;
+      }
+
+      // Move patrol drones
+      for (const drone of state.drones) {
+        drone.timer += dt;
+        if (drone.timer >= drone.interval) {
+          drone.timer = 0;
+          stepDrone(drone);
+          checkDroneCollision();
+        }
+        const lerp = Math.min(1, dt * 14);
+        drone.renderX += (drone.x - drone.renderX) * lerp;
+        drone.renderY += (drone.y - drone.renderY) * lerp;
+      }
+    }
+
+    // Smooth player visual interpolation
+    const lerp = Math.min(1, dt * 18);
+    state.player.renderX += (state.player.x - state.player.renderX) * lerp;
+    state.player.renderY += (state.player.y - state.player.renderY) * lerp;
+
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+    }
+  }
+
+  function draw() {
+    const cs = state.cellSize;
+
+    // Background
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle grid backdrop
+    ctx.strokeStyle = COLORS.gridLine;
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= state.cols; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * cs, 0);
+      ctx.lineTo(x * cs, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= state.rows; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * cs);
+      ctx.lineTo(canvas.width, y * cs);
+      ctx.stroke();
+    }
+
+    // Exit portal
+    const exitUnlocked = state.collected === state.nodes.length;
+    const ex = (state.exit.x + 0.5) * cs;
+    const ey = (state.exit.y + 0.5) * cs;
+    const exitRadius = cs * (0.28 + Math.sin(state.pulse) * 0.03);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ex, ey, exitRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = exitUnlocked ? COLORS.exitOpen : COLORS.exitLocked;
+    ctx.lineWidth = Math.max(2, cs * 0.08);
+    if (exitUnlocked) {
+      ctx.shadowColor = COLORS.exitOpen;
+      ctx.shadowBlur = 16;
+    }
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(ex, ey, exitRadius * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = exitUnlocked ? COLORS.exitOpen : COLORS.exitLocked;
+    ctx.fill();
+    ctx.restore();
+
+    // Data nodes
+    for (const node of state.nodes) {
+      if (node.collected) continue;
+      const nx = (node.x + 0.5) * cs;
+      const ny = (node.y + 0.5) * cs;
+      const r = cs * (0.14 + Math.sin(state.pulse + node.x + node.y) * 0.02);
+
+      ctx.save();
+      ctx.translate(nx, ny);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = COLORS.node;
+      ctx.shadowColor = COLORS.node;
+      ctx.shadowBlur = 12;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
+    }
+
+    // Maze walls
+    ctx.save();
+    ctx.strokeStyle = COLORS.wallEdge;
+    ctx.lineWidth = Math.max(2, cs * 0.065);
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(0, 240, 255, 0.5)";
+    ctx.shadowBlur = 8;
+
+    ctx.beginPath();
+    for (let y = 0; y < state.rows; y++) {
+      for (let x = 0; x < state.cols; x++) {
+        const cell = state.grid[y][x];
+        const px = x * cs;
+        const py = y * cs;
+
+        if (cell.walls.top) {
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + cs, py);
+        }
+        if (cell.walls.right) {
+          ctx.moveTo(px + cs, py);
+          ctx.lineTo(px + cs, py + cs);
+        }
+        if (cell.walls.bottom) {
+          ctx.moveTo(px, py + cs);
+          ctx.lineTo(px + cs, py + cs);
+        }
+        if (cell.walls.left) {
+          ctx.moveTo(px, py);
+          ctx.lineTo(px, py + cs);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Firewall drones
+    for (const drone of state.drones) {
+      const dx = (drone.renderX + 0.5) * cs;
+      const dy = (drone.renderY + 0.5) * cs;
+      const r = cs * 0.24;
+
+      ctx.save();
+      ctx.fillStyle = COLORS.drone;
+      ctx.shadowColor = COLORS.drone;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - r);
+      ctx.lineTo(dx + r, dy);
+      ctx.lineTo(dx, dy + r);
+      ctx.lineTo(dx - r, dy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffe6f3";
+      ctx.beginPath();
+      ctx.arc(dx, dy, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Player
+    const px = (state.player.renderX + 0.5) * cs;
+    const py = (state.player.renderY + 0.5) * cs;
+    const pr = cs * 0.26;
+
+    ctx.save();
+    ctx.fillStyle = COLORS.player;
+    ctx.shadowColor = COLORS.player;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = COLORS.playerCore;
+    ctx.beginPath();
+    ctx.arc(px, py, pr * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Particles
+    for (const p of state.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function loop(timestamp) {
+    if (!state.lastTime) state.lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+    state.lastTime = timestamp;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  window.addEventListener("keydown", (event) => {
+    const moveKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"];
+    if (moveKeys.includes(event.code)) {
+      event.preventDefault();
+      if (!state.heldKeys.has(event.code)) {
+        state.heldKeys.add(event.code);
+        const dir = {
+          ArrowUp: "top",
+          KeyW: "top",
+          ArrowRight: "right",
+          KeyD: "right",
+          ArrowDown: "bottom",
+          KeyS: "bottom",
+          ArrowLeft: "left",
+          KeyA: "left",
+        }[event.code];
+        tryMovePlayer(dir);
+        state.moveCooldown = 0.16;
+      }
+    } else if (event.code === "KeyR") {
+      startNewRun();
+    } else if (event.code === "Enter" && state.mode !== "playing") {
+      actionBtn.click();
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    state.heldKeys.delete(event.code);
+  });
+
+  actionBtn.addEventListener("click", () => {
+    if (state.mode === "level_clear") {
+      nextLevel();
+    } else {
+      startNewRun();
+    }
+  });
+
+  restartBtn.addEventListener("click", startNewRun);
+
+  // Initialize first preview maze
+  setupLevel(1);
+  requestAnimationFrame(loop);
+})();

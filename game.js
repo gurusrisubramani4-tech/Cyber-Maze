@@ -8,6 +8,7 @@
   const nodesEl = document.getElementById("nodesValue");
   const scoreEl = document.getElementById("scoreValue");
   const timeEl = document.getElementById("timeValue");
+  const stealthEl = document.getElementById("stealthValue");
   const bestEl = document.getElementById("bestValue");
 
   const overlay = document.getElementById("overlay");
@@ -68,6 +69,7 @@
     exit: { x: 0, y: 0 },
     nodes: [],
     collected: 0,
+    stealthStatus: "stealth", // stealth | caution | detected
     drones: [],
     particles: [],
     lastTime: 0,
@@ -236,6 +238,11 @@
     const min = String(Math.floor(totalSec / 60)).padStart(2, "0");
     const sec = String(totalSec % 60).padStart(2, "0");
     timeEl.textContent = `${min}:${sec}`;
+
+    if (stealthEl) {
+      stealthEl.textContent = state.stealthStatus.toUpperCase();
+      stealthEl.className = `value status-${state.stealthStatus}`;
+    }
   }
 
   function showPanel(panel) {
@@ -376,6 +383,12 @@
     checkDroneCollision();
   }
 
+  function getDroneProximity(drone) {
+    const dx = state.player.x - drone.x;
+    const dy = state.player.y - drone.y;
+    return Math.abs(dx) + Math.abs(dy);
+  }
+
   function isPlayerInScanRange(drone) {
     const dx = state.player.x - drone.x;
     const dy = state.player.y - drone.y;
@@ -393,8 +406,18 @@
 
   function checkDroneCollision() {
     if (state.mode !== "playing") return;
+    let caution = false;
     for (const drone of state.drones) {
+      const dist = getDroneProximity(drone);
+      if (dist <= 2) {
+        drone.alert = true;
+        caution = true;
+      } else {
+        drone.alert = false;
+      }
+
       if (isPlayerInScanRange(drone)) {
+        state.stealthStatus = "detected";
         spawnParticles(state.player.x, state.player.y, COLORS.drone, 24);
         saveBest();
         updateHud();
@@ -407,6 +430,7 @@
         return;
       }
     }
+    state.stealthStatus = caution ? "caution" : "stealth";
   }
 
   function stepDrone(drone) {
@@ -687,23 +711,37 @@
       // Detection radar ring & sweeping cone
       ctx.save();
       ctx.translate(dx, dy);
+      const alertPulse = drone.alert ? 1 + Math.sin(state.pulse * 2.5) * 0.12 : 1;
       ctx.beginPath();
-      ctx.arc(0, 0, scanRadius, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.droneScan;
+      ctx.arc(0, 0, scanRadius * alertPulse, 0, Math.PI * 2);
+      ctx.fillStyle = drone.alert ? "rgba(255, 77, 46, 0.28)" : COLORS.droneScan;
       ctx.fill();
-      ctx.strokeStyle = COLORS.droneScanEdge;
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = drone.alert ? "#ff4d2e" : COLORS.droneScanEdge;
+      ctx.lineWidth = drone.alert ? 2 : 1.25;
       ctx.setLineDash([4, 4]);
       ctx.stroke();
 
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, scanRadius, drone.scanAngle, drone.scanAngle + Math.PI * 0.45);
+      ctx.arc(0, 0, scanRadius * alertPulse, drone.scanAngle, drone.scanAngle + Math.PI * 0.45);
       ctx.closePath();
-      ctx.fillStyle = "rgba(255, 138, 0, 0.24)";
+      ctx.fillStyle = drone.alert ? "rgba(255, 77, 46, 0.36)" : "rgba(255, 138, 0, 0.24)";
       ctx.fill();
       ctx.restore();
+
+      // Warning indicator above alerted bots
+      if (drone.alert) {
+        ctx.save();
+        ctx.fillStyle = "#ffae00";
+        ctx.shadowColor = "#ff4d2e";
+        ctx.shadowBlur = 10;
+        ctx.font = `900 ${Math.max(12, Math.floor(cs * 0.38))}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", dx, dy - r * 1.9 + Math.sin(state.pulse * 3) * 2);
+        ctx.restore();
+      }
 
       // Bot chassis
       ctx.save();

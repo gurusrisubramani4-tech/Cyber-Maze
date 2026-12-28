@@ -22,6 +22,7 @@
   const playBtn = document.getElementById("playBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
   const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const statusRestartBtn = document.getElementById("statusRestartBtn");
   const statusMenuBtn = document.getElementById("statusMenuBtn");
   const levelButtons = Array.from(document.querySelectorAll(".level-btn"));
   const restartBtn = document.getElementById("restartBtn");
@@ -356,6 +357,7 @@
     overlayTitle.textContent = title;
     overlayMessage.textContent = message;
     actionBtn.textContent = buttonLabel;
+    statusRestartBtn.style.display = mode === "level_clear" ? "" : "none";
     showPanel("status");
   }
 
@@ -367,6 +369,7 @@
   function startNewRun(startLevel = state.selectedLevel) {
     state.score = 0;
     state.elapsedMs = 0;
+    state.stealthStatus = "stealth";
     state.heldKeys.clear();
     setupLevel(startLevel);
     hideOverlay();
@@ -1163,6 +1166,7 @@
   });
 
   backToMenuBtn.addEventListener("click", showMenu);
+  statusRestartBtn.addEventListener("click", () => startNewRun(state.level));
   statusMenuBtn.addEventListener("click", showMenu);
 
   actionBtn.addEventListener("click", () => {

@@ -43,7 +43,10 @@
     nodeCore: "#f5e8ff",
     exitLocked: "#5b6f92",
     exitOpen: "#39ff88",
-    drone: "#ff2e97",
+    drone: "#ff4d2e",
+    droneCore: "#ffae00",
+    droneScan: "rgba(255, 77, 46, 0.16)",
+    droneScanEdge: "rgba(255, 138, 0, 0.52)",
   };
 
   const state = {
@@ -202,9 +205,9 @@
       }
     }
 
-    // Spawn patrol drones starting on level 2
+    // Spawn red/orange scanning bots on patrol pathways
     state.drones = [];
-    const droneCount = level >= 2 ? Math.min(4, level - 1) : 0;
+    const droneCount = Math.min(4, Math.max(1, level));
     for (let i = 0; i < droneCount; i++) {
       const startX = Math.max(2, Math.floor((state.cols - 1) * ((i + 1) / (droneCount + 1))));
       const startY = Math.max(2, Math.floor(Math.random() * (state.rows - 2)) + 1);
@@ -214,8 +217,9 @@
         renderX: startX,
         renderY: startY,
         timer: 0,
-        interval: Math.max(0.26, 0.56 - level * 0.04),
+        interval: Math.max(0.28, 0.62 - level * 0.05),
         lastDir: null,
+        scanAngle: Math.random() * Math.PI * 2,
       });
     }
 
@@ -372,16 +376,31 @@
     checkDroneCollision();
   }
 
+  function isPlayerInScanRange(drone) {
+    const dx = state.player.x - drone.x;
+    const dy = state.player.y - drone.y;
+    const dist = Math.abs(dx) + Math.abs(dy);
+    if (dist === 0) return true;
+    // Detect within 1 adjacent open corridor tile (clear line of sight)
+    if (dist === 1) {
+      if (dx === 1 && canMove(drone.x, drone.y, "right")) return true;
+      if (dx === -1 && canMove(drone.x, drone.y, "left")) return true;
+      if (dy === 1 && canMove(drone.x, drone.y, "bottom")) return true;
+      if (dy === -1 && canMove(drone.x, drone.y, "top")) return true;
+    }
+    return false;
+  }
+
   function checkDroneCollision() {
     if (state.mode !== "playing") return;
     for (const drone of state.drones) {
-      if (drone.x === state.player.x && drone.y === state.player.y) {
+      if (isPlayerInScanRange(drone)) {
         spawnParticles(state.player.x, state.player.y, COLORS.drone, 24);
         saveBest();
         updateHud();
         showOverlay(
           "INTRUSION DETECTED",
-          `A firewall drone intercepted you on Sector ${state.level}. Final score: ${state.score}.`,
+          `A scanning bot detected your signal on Sector ${state.level}. Final score: ${state.score}.`,
           "RETRY RUN",
           "game_over"
         );
@@ -431,8 +450,9 @@
         state.moveCooldown = 0.11;
       }
 
-      // Move patrol drones
+      // Move scanning bots & rotate radar sweep
       for (const drone of state.drones) {
+        drone.scanAngle += dt * 2.6;
         drone.timer += dt;
         if (drone.timer >= drone.interval) {
           drone.timer = 0;
@@ -657,12 +677,35 @@
     ctx.stroke();
     ctx.restore();
 
-    // Firewall drones
+    // Red/orange scanning bots with detection range
     for (const drone of state.drones) {
       const dx = (drone.renderX + 0.5) * cs;
       const dy = (drone.renderY + 0.5) * cs;
       const r = cs * 0.24;
+      const scanRadius = cs * 1.1;
 
+      // Detection radar ring & sweeping cone
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.beginPath();
+      ctx.arc(0, 0, scanRadius, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.droneScan;
+      ctx.fill();
+      ctx.strokeStyle = COLORS.droneScanEdge;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, scanRadius, drone.scanAngle, drone.scanAngle + Math.PI * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 138, 0, 0.24)";
+      ctx.fill();
+      ctx.restore();
+
+      // Bot chassis
       ctx.save();
       ctx.fillStyle = COLORS.drone;
       ctx.shadowColor = COLORS.drone;
@@ -675,9 +718,9 @@
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#ffe6f3";
+      ctx.fillStyle = COLORS.droneCore;
       ctx.beginPath();
-      ctx.arc(dx, dy, r * 0.28, 0, Math.PI * 2);
+      ctx.arc(dx, dy, r * 0.34, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

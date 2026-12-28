@@ -310,7 +310,13 @@
 
     const nextX = x + (dir === "right" ? 1 : dir === "left" ? -1 : 0);
     const nextY = y + (dir === "bottom" ? 1 : dir === "top" ? -1 : 0);
-    return nextX >= 0 && nextY >= 0 && nextX < state.cols && nextY < state.rows;
+    if (nextX < 0 || nextY < 0 || nextX >= state.cols || nextY >= state.rows) return false;
+
+    const opposite = { top: "bottom", bottom: "top", left: "right", right: "left" };
+    const nextCell = state.grid[nextY]?.[nextX];
+    if (!nextCell || nextCell.walls[opposite[dir]]) return false;
+
+    return true;
   }
 
   function tryMovePlayer(dir) {
@@ -319,7 +325,13 @@
     if (dir === "right") state.player.facing = 0;
     if (dir === "bottom") state.player.facing = Math.PI / 2;
     if (dir === "left") state.player.facing = Math.PI;
-    if (!canMove(state.player.x, state.player.y, dir)) return;
+    if (!canMove(state.player.x, state.player.y, dir)) {
+      // Subtle blocked-wall spark feedback
+      const offsetX = dir === "right" ? 0.42 : dir === "left" ? -0.42 : 0;
+      const offsetY = dir === "bottom" ? 0.42 : dir === "top" ? -0.42 : 0;
+      spawnParticles(state.player.x + offsetX, state.player.y + offsetY, "rgba(0, 229, 255, 0.85)", 4);
+      return;
+    }
 
     // Record glowing motion trail position
     state.trail.push({ x: state.player.renderX, y: state.player.renderY, life: 0.28 });

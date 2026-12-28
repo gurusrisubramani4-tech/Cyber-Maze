@@ -135,6 +135,27 @@
       stack.push(next);
     }
 
+    // Add extra interconnected pathways (loops) while preserving dead ends
+    const extraOpenings = Math.max(2, Math.floor(cols * rows * 0.08));
+    let opened = 0;
+    let attempts = 0;
+    while (opened < extraOpenings && attempts < extraOpenings * 12) {
+      attempts++;
+      const x = Math.floor(Math.random() * (cols - 2)) + 1;
+      const y = Math.floor(Math.random() * (rows - 2)) + 1;
+      const cell = grid[y][x];
+      const horizontal = Math.random() < 0.5;
+      if (horizontal && cell.walls.right && x < cols - 1) {
+        cell.walls.right = false;
+        grid[y][x + 1].walls.left = false;
+        opened++;
+      } else if (!horizontal && cell.walls.bottom && y < rows - 1) {
+        cell.walls.bottom = false;
+        grid[y + 1][x].walls.top = false;
+        opened++;
+      }
+    }
+
     return grid;
   }
 
@@ -490,6 +511,11 @@
     ctx.rect(state.entrance.x * cs + cs * 0.14, state.entrance.y * cs + cs * 0.14, cs * 0.72, cs * 0.72);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = "rgba(0, 229, 255, 0.8)";
+    ctx.font = `700 ${Math.max(8, Math.floor(cs * 0.18))}px ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("IN", inX, inY);
     ctx.restore();
 
     // Neon blue pathway traces along open corridors
@@ -553,6 +579,12 @@
     ctx.arc(ex, ey, exitRadius * 0.42, 0, Math.PI * 2);
     ctx.fillStyle = exitUnlocked ? COLORS.exitOpen : COLORS.exitLocked;
     ctx.fill();
+
+    ctx.fillStyle = exitUnlocked ? COLORS.exitOpen : "#9db3d4";
+    ctx.font = `700 ${Math.max(8, Math.floor(cs * 0.17))}px ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EXIT", ex, ey - exitRadius * 1.15);
     ctx.restore();
 
     // Data nodes (purple cyber shards)

@@ -72,6 +72,8 @@
     collected: 0,
     stealthStatus: "stealth", // stealth | caution | detected
     drones: [],
+    lasers: [],
+    barriers: [],
     particles: [],
     floatingTexts: [],
     lastTime: 0,
@@ -231,6 +233,36 @@
         interval: level === 1 ? 0.72 : Math.max(0.28, 0.62 - level * 0.05),
         lastDir: null,
         scanAngle: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Spawn rotating laser scanners (Sector 2+)
+    state.lasers = [];
+    const laserCount = level >= 2 ? Math.min(3, level - 1) : 0;
+    for (let i = 0; i < laserCount; i++) {
+      const lx = Math.max(2, Math.min(state.cols - 3, Math.floor((state.cols * (i + 1)) / (laserCount + 1))));
+      const ly = Math.max(2, Math.min(state.rows - 3, Math.floor(state.rows * (i % 2 === 0 ? 0.35 : 0.65))));
+      state.lasers.push({
+        x: lx,
+        y: ly,
+        angle: Math.random() * Math.PI * 2,
+        speed: (i % 2 === 0 ? 1 : -1) * (1.2 + level * 0.15),
+      });
+    }
+
+    // Spawn timed security barriers (Sector 2+)
+    state.barriers = [];
+    const barrierCount = level >= 2 ? Math.min(4, level) : 0;
+    for (let i = 0; i < barrierCount; i++) {
+      const bx = Math.max(1, Math.min(state.cols - 2, Math.floor(Math.random() * (state.cols - 2)) + 1));
+      const by = Math.max(1, Math.min(state.rows - 2, Math.floor(Math.random() * (state.rows - 2)) + 1));
+      if ((bx === 0 && by === 0) || (bx === state.exit.x && by === state.exit.y)) continue;
+      state.barriers.push({
+        x: bx,
+        y: by,
+        timer: i * 0.9,
+        cycle: 3.4, // 1.7s active, 1.7s open
+        active: false,
       });
     }
 
@@ -452,6 +484,24 @@
         return;
       }
     }
+
+    // Check timed security barriers
+    for (const barrier of state.barriers) {
+      if (barrier.active && barrier.x === state.player.x && barrier.y === state.player.y) {
+        state.stealthStatus = "detected";
+        spawnParticles(state.player.x, state.player.y, "#ff2e97", 24);
+        saveBest();
+        updateHud();
+        showOverlay(
+          "BARRIER BREACH",
+          `A timed security barrier locked onto your signal on Sector ${state.level}. Final score: ${state.score}.`,
+          "RETRY RUN",
+          "game_over"
+        );
+        return;
+      }
+    }
+
     state.stealthStatus = caution ? "caution" : "stealth";
   }
 
@@ -522,6 +572,20 @@
         const lerp = Math.min(1, dt * 14);
         drone.renderX += (drone.x - drone.renderX) * lerp;
         drone.renderY += (drone.y - drone.renderY) * lerp;
+      }
+
+      // Rotate laser scanners
+      for (const laser of state.lasers) {
+        laser.angle += laser.speed * dt;
+      }
+
+      // Cycle timed security barriers
+      for (const barrier of state.barriers) {
+        barrier.timer = (barrier.timer + dt) % barrier.cycle;
+        barrier.active = barrier.timer < barrier.cycle * 0.5;
+        if (barrier.active && barrier.x === state.player.x && barrier.y === state.player.y) {
+          checkDroneCollision();
+        }
       }
     }
 
@@ -747,6 +811,53 @@
     ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.restore();
+
+    // Timed security barriers (Sector 2+)
+    for (const barrier of state.barriers) {
+      const bx = barrier.x * cs + cs * 0.12;
+      const by = barrier.y * cs + cs * 0.12;
+      const bw = cs * 0.76;
+      ctx.save();
+      if (barrier.active) {
+        ctx.fillStyle = "rgba(255, 46, 151, 0.24)";
+        ctx.strokeStyle = "#ff2e97";
+        ctx.shadowColor = "#ff2e97";
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = Math.max(2, cs * 0.05);
+        ctx.fillRect(bx, by, bw, bw);
+        ctx.strokeRect(bx, by, bw, bw);
+      } else {
+        ctx.strokeStyle = "rgba(168, 85, 247, 0.35)";
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(bx, by, bw, bw);
+      }
+      ctx.restore();
+    }
+
+    // Rotating laser scanners (Sector 2+)
+    for (const laser of state.lasers) {
+      const lx = (laser.x + 0.5) * cs;
+      const ly = (laser.y + 0.5) * cs;
+      const beamLen = cs * 1.15;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(laser.angle);
+      ctx.strokeStyle = "rgba(255, 46, 151, 0.85)";
+      ctx.shadowColor = "#ff2e97";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = Math.max(2, cs * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(-beamLen, 0);
+      ctx.lineTo(beamLen, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffae00";
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3, cs * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Red/orange scanning bots with detection range
     for (const drone of state.drones) {

@@ -19,14 +19,20 @@
   const BEST_KEY = "cyber_maze_best_score";
 
   const COLORS = {
-    bg: "#060a12",
-    gridLine: "rgba(0, 240, 255, 0.05)",
+    bg: "#040916",
+    bgDeep: "#071128",
+    gridLine: "rgba(30, 107, 255, 0.11)",
+    gridAccent: "rgba(168, 85, 247, 0.10)",
+    pathway: "rgba(30, 107, 255, 0.18)",
+    pathwayGlow: "rgba(0, 229, 255, 0.14)",
     wall: "#0f213b",
-    wallEdge: "#00f0ff",
-    player: "#00f0ff",
+    wallEdge: "#00e5ff",
+    wallPurple: "rgba(168, 85, 247, 0.35)",
+    player: "#00e5ff",
     playerCore: "#e6faff",
-    node: "#ffb800",
-    exitLocked: "#4d6078",
+    node: "#c084fc",
+    nodeCore: "#f5e8ff",
+    exitLocked: "#5b6f92",
     exitOpen: "#39ff88",
     drone: "#ff2e97",
   };
@@ -373,11 +379,21 @@
   function draw() {
     const cs = state.cellSize;
 
-    // Background
-    ctx.fillStyle = COLORS.bg;
+    // Dark navy radial background
+    const bgGrad = ctx.createRadialGradient(
+      canvas.width * 0.5,
+      canvas.height * 0.5,
+      cs,
+      canvas.width * 0.5,
+      canvas.height * 0.5,
+      canvas.width * 0.72
+    );
+    bgGrad.addColorStop(0, COLORS.bgDeep);
+    bgGrad.addColorStop(1, COLORS.bg);
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle grid backdrop
+    // Digital grid backdrop with purple cross-accents
     ctx.strokeStyle = COLORS.gridLine;
     ctx.lineWidth = 1;
     for (let x = 0; x <= state.cols; x++) {
@@ -393,20 +409,60 @@
       ctx.stroke();
     }
 
+    // Neon blue pathway traces along open corridors
+    ctx.save();
+    ctx.strokeStyle = COLORS.pathway;
+    ctx.lineWidth = Math.max(2, cs * 0.14);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let y = 0; y < state.rows; y++) {
+      for (let x = 0; x < state.cols; x++) {
+        const cell = state.grid[y][x];
+        const cx = (x + 0.5) * cs;
+        const cy = (y + 0.5) * cs;
+        if (!cell.walls.right && x < state.cols - 1) {
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + cs, cy);
+        }
+        if (!cell.walls.bottom && y < state.rows - 1) {
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx, cy + cs);
+        }
+      }
+    }
+    ctx.stroke();
+
+    // Subtle circuit dots at cell centers
+    ctx.fillStyle = COLORS.pathwayGlow;
+    for (let y = 0; y < state.rows; y++) {
+      for (let x = 0; x < state.cols; x++) {
+        ctx.beginPath();
+        ctx.arc((x + 0.5) * cs, (y + 0.5) * cs, Math.max(1.5, cs * 0.04), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
     // Exit portal
     const exitUnlocked = state.collected === state.nodes.length;
     const ex = (state.exit.x + 0.5) * cs;
     const ey = (state.exit.y + 0.5) * cs;
-    const exitRadius = cs * (0.28 + Math.sin(state.pulse) * 0.03);
+    const exitRadius = cs * (0.29 + Math.sin(state.pulse) * 0.03);
 
     ctx.save();
+    ctx.beginPath();
+    ctx.arc(ex, ey, exitRadius * 1.25, 0, Math.PI * 2);
+    ctx.strokeStyle = exitUnlocked ? "rgba(57, 255, 136, 0.35)" : "rgba(168, 85, 247, 0.3)";
+    ctx.lineWidth = Math.max(1.5, cs * 0.04);
+    ctx.stroke();
+
     ctx.beginPath();
     ctx.arc(ex, ey, exitRadius, 0, Math.PI * 2);
     ctx.strokeStyle = exitUnlocked ? COLORS.exitOpen : COLORS.exitLocked;
     ctx.lineWidth = Math.max(2, cs * 0.08);
     if (exitUnlocked) {
       ctx.shadowColor = COLORS.exitOpen;
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 18;
     }
     ctx.stroke();
 
@@ -416,7 +472,7 @@
     ctx.fill();
     ctx.restore();
 
-    // Data nodes
+    // Data nodes (purple cyber shards)
     for (const node of state.nodes) {
       if (node.collected) continue;
       const nx = (node.x + 0.5) * cs;
@@ -427,20 +483,17 @@
       ctx.translate(nx, ny);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = COLORS.node;
-      ctx.shadowColor = COLORS.node;
-      ctx.shadowBlur = 12;
+      ctx.shadowColor = "#a855f7";
+      ctx.shadowBlur = 14;
       ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.fillStyle = COLORS.nodeCore;
+      ctx.fillRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9);
       ctx.restore();
     }
 
-    // Maze walls
+    // Maze walls (outer purple aura + glowing cyan border)
     ctx.save();
-    ctx.strokeStyle = COLORS.wallEdge;
-    ctx.lineWidth = Math.max(2, cs * 0.065);
     ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(0, 240, 255, 0.5)";
-    ctx.shadowBlur = 8;
-
     ctx.beginPath();
     for (let y = 0; y < state.rows; y++) {
       for (let x = 0; x < state.cols; x++) {
@@ -466,6 +519,14 @@
         }
       }
     }
+    ctx.strokeStyle = COLORS.wallPurple;
+    ctx.lineWidth = Math.max(4, cs * 0.12);
+    ctx.stroke();
+
+    ctx.strokeStyle = COLORS.wallEdge;
+    ctx.lineWidth = Math.max(2, cs * 0.06);
+    ctx.shadowColor = "rgba(0, 229, 255, 0.72)";
+    ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.restore();
 

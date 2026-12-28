@@ -60,7 +60,8 @@
     boardSize: 720,
     grid: [],
     entrance: { x: 0, y: 0 },
-    player: { x: 0, y: 0, renderX: 0, renderY: 0 },
+    player: { x: 0, y: 0, renderX: 0, renderY: 0, facing: 0 },
+    trail: [],
     exit: { x: 0, y: 0 },
     nodes: [],
     collected: 0,
@@ -157,7 +158,8 @@
     resizeCanvas();
     state.grid = generateMaze(state.cols, state.rows);
     state.entrance = { x: 0, y: 0 };
-    state.player = { x: 0, y: 0, renderX: 0, renderY: 0 };
+    state.player = { x: 0, y: 0, renderX: 0, renderY: 0, facing: 0 };
+    state.trail = [];
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
     state.particles = [];
     state.collected = 0;
@@ -292,7 +294,15 @@
 
   function tryMovePlayer(dir) {
     if (state.mode !== "playing") return;
+    if (dir === "top") state.player.facing = -Math.PI / 2;
+    if (dir === "right") state.player.facing = 0;
+    if (dir === "bottom") state.player.facing = Math.PI / 2;
+    if (dir === "left") state.player.facing = Math.PI;
     if (!canMove(state.player.x, state.player.y, dir)) return;
+
+    // Record glowing motion trail position
+    state.trail.push({ x: state.player.renderX, y: state.player.renderY, life: 0.28 });
+    if (state.trail.length > 10) state.trail.shift();
 
     if (dir === "top") state.player.y -= 1;
     if (dir === "right") state.player.x += 1;
@@ -406,6 +416,12 @@
     const lerp = Math.min(1, dt * 18);
     state.player.renderX += (state.player.x - state.player.renderX) * lerp;
     state.player.renderY += (state.player.y - state.player.renderY) * lerp;
+
+    // Fade motion trail
+    for (let i = state.trail.length - 1; i >= 0; i--) {
+      state.trail[i].life -= dt;
+      if (state.trail[i].life <= 0) state.trail.splice(i, 1);
+    }
 
     // Update particles
     for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -622,22 +638,73 @@
       ctx.restore();
     }
 
-    // Player
+    // Player motion trail
+    for (const t of state.trail) {
+      const alpha = Math.max(0, t.life / 0.28) * 0.4;
+      const tx = (t.x + 0.5) * cs;
+      const ty = (t.y + 0.5) * cs;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = COLORS.player;
+      ctx.beginPath();
+      ctx.arc(tx, ty, cs * 0.16 * (t.life / 0.28), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Cyber-agent digital avatar
     const px = (state.player.renderX + 0.5) * cs;
     const py = (state.player.renderY + 0.5) * cs;
     const pr = cs * 0.26;
 
     ctx.save();
-    ctx.fillStyle = COLORS.player;
+    ctx.translate(px, py);
+
+    // Rotating holographic targeting ring
+    ctx.save();
+    ctx.rotate(state.pulse * 0.45);
+    ctx.strokeStyle = "rgba(168, 85, 247, 0.72)";
+    ctx.lineWidth = Math.max(1.5, cs * 0.04);
+    ctx.setLineDash([cs * 0.16, cs * 0.12]);
+    ctx.beginPath();
+    ctx.arc(0, 0, pr * 1.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Directional cyber-agent chassis
+    ctx.rotate(state.player.facing);
     ctx.shadowColor = COLORS.player;
     ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
 
+    // Hexagonal armored silhouette pointing forward
+    ctx.fillStyle = "#0a1c38";
+    ctx.strokeStyle = COLORS.player;
+    ctx.lineWidth = Math.max(2, cs * 0.055);
+    ctx.beginPath();
+    ctx.moveTo(pr * 1.08, 0);
+    ctx.lineTo(pr * 0.35, -pr * 0.82);
+    ctx.lineTo(-pr * 0.82, -pr * 0.62);
+    ctx.lineTo(-pr * 0.6, 0);
+    ctx.lineTo(-pr * 0.82, pr * 0.62);
+    ctx.lineTo(pr * 0.35, pr * 0.82);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing cyan visor
     ctx.fillStyle = COLORS.playerCore;
     ctx.beginPath();
-    ctx.arc(px, py, pr * 0.45, 0, Math.PI * 2);
+    ctx.moveTo(pr * 0.66, 0);
+    ctx.lineTo(pr * 0.16, -pr * 0.36);
+    ctx.lineTo(pr * 0.04, 0);
+    ctx.lineTo(pr * 0.16, pr * 0.36);
+    ctx.closePath();
+    ctx.fill();
+
+    // Power core dot
+    ctx.fillStyle = "#c084fc";
+    ctx.beginPath();
+    ctx.arc(-pr * 0.25, 0, pr * 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 

@@ -470,3 +470,57 @@ kbd {
   border: 1px solid rgba(0, 229, 255, 0.35);
   border-radius: 4px;
 }
+
+@media (max-width: 600px) {
+  body {
+    padding: 8px;
+  }
+
+  .hud {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand h1 {
+    font-size: 0.92rem;
+    letter-spacing: 0.14em;
+  }
+
+  .stats {
+    gap: 8px;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stat {
+    min-width: auto;
+    padding-left: 8px;
+    align-items: center;
+  }
+
+  .label {
+    font-size: 0.56rem;
+  }
+
+  .value {
+    font-size: 0.84rem;
+  }
+
+  .canvas-wrap {
+    width: min(100%, calc(100vh - 190px));
+  }
+
+  .panel {
+    padding: 22px 18px;
+  }
+
+  .panel h2,
+  .neon-title {
+    font-size: 1.35rem;
+  }
+
+  .controls-bar {
+    padding: 8px 10px;
+    font-size: 0.68rem;
+  }
+}

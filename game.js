@@ -28,6 +28,52 @@
 
   const BEST_KEY = "cyber_maze_best_score";
 
+  // Zero-dependency Web Audio API cyber sound synthesizer
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playTone(freq, endFreq, duration, type = "sine", volume = 0.08, delay = 0) {
+    const ctxAudio = getAudioCtx();
+    if (!ctxAudio) return;
+    const now = ctxAudio.currentTime + delay;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playSound(kind) {
+    if (kind === "collect") {
+      playTone(620, 1180, 0.14, "triangle", 0.09);
+      playTone(880, 1520, 0.12, "sine", 0.05, 0.05);
+    } else if (kind === "alert") {
+      playTone(320, 220, 0.1, "sawtooth", 0.045);
+    } else if (kind === "bump") {
+      playTone(130, 65, 0.06, "square", 0.03);
+    } else if (kind === "win") {
+      playTone(523, 523, 0.12, "triangle", 0.08, 0);
+      playTone(659, 659, 0.12, "triangle", 0.08, 0.09);
+      playTone(784, 784, 0.14, "triangle", 0.08, 0.18);
+      playTone(1047, 1180, 0.28, "sine", 0.09, 0.28);
+    } else if (kind === "lose") {
+      playTone(280, 120, 0.24, "sawtooth", 0.09, 0);
+      playTone(180, 60, 0.32, "sawtooth", 0.08, 0.16);
+    }
+  }
+
   const COLORS = {
     bg: "#040916",
     bgDeep: "#071128",
@@ -383,6 +429,7 @@
     if (dir === "left") state.player.facing = Math.PI;
     if (!canMove(state.player.x, state.player.y, dir)) {
       // Subtle blocked-wall spark feedback
+      playSound("bump");
       const offsetX = dir === "right" ? 0.42 : dir === "left" ? -0.42 : 0;
       const offsetY = dir === "bottom" ? 0.42 : dir === "top" ? -0.42 : 0;
       spawnParticles(state.player.x + offsetX, state.player.y + offsetY, "rgba(0, 229, 255, 0.85)", 4);
@@ -406,6 +453,7 @@
         const points = 100 * state.level;
         state.score += points;
         spawnParticles(node.x, node.y, COLORS.node, 14);
+        playSound("collect");
         state.floatingTexts.push({
           x: state.mazePadding + (node.x + 0.5) * state.cellSize,
           y: state.mazePadding + (node.y + 0.35) * state.cellSize,
@@ -425,6 +473,7 @@
       state.score += 250 * state.level;
       saveBest();
       spawnParticles(state.exit.x, state.exit.y, COLORS.exitOpen, 22);
+      playSound("win");
       updateHud();
       const clearSec = Math.floor(state.elapsedMs / 1000);
       const clearMin = String(Math.floor(clearSec / 60)).padStart(2, "0");
@@ -476,6 +525,7 @@
       if (isPlayerInScanRange(drone)) {
         state.stealthStatus = "detected";
         spawnParticles(state.player.x, state.player.y, COLORS.drone, 24);
+        playSound("lose");
         saveBest();
         updateHud();
         showOverlay(
@@ -493,6 +543,7 @@
       if (barrier.active && barrier.x === state.player.x && barrier.y === state.player.y) {
         state.stealthStatus = "detected";
         spawnParticles(state.player.x, state.player.y, "#ff2e97", 24);
+        playSound("lose");
         saveBest();
         updateHud();
         showOverlay(
@@ -505,7 +556,11 @@
       }
     }
 
+    const prevStatus = state.stealthStatus;
     state.stealthStatus = caution ? "caution" : "stealth";
+    if (caution && prevStatus !== "caution") {
+      playSound("alert");
+    }
   }
 
   function stepDrone(drone) {
@@ -561,6 +616,7 @@
 
       if (state.remainingMs <= 0) {
         state.stealthStatus = "detected";
+        playSound("lose");
         saveBest();
         updateHud();
         showOverlay(

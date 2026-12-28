@@ -180,7 +180,7 @@
 
   function setupLevel(level) {
     state.level = level;
-    const size = Math.min(19, 9 + level * 2);
+    const size = level === 1 ? 9 : Math.min(19, 9 + level * 2);
     state.cols = size;
     state.rows = size;
     resizeCanvas();
@@ -212,18 +212,23 @@
     }
 
     // Spawn red/orange scanning bots on patrol pathways
+    // Level 1 tutorial: 1 slower bot placed away from the entrance
     state.drones = [];
-    const droneCount = Math.min(4, Math.max(1, level));
+    const droneCount = level === 1 ? 1 : Math.min(4, level);
     for (let i = 0; i < droneCount; i++) {
-      const startX = Math.max(2, Math.floor((state.cols - 1) * ((i + 1) / (droneCount + 1))));
-      const startY = Math.max(2, Math.floor(Math.random() * (state.rows - 2)) + 1);
+      const startX = level === 1
+        ? Math.floor(state.cols * 0.65)
+        : Math.max(2, Math.floor((state.cols - 1) * ((i + 1) / (droneCount + 1))));
+      const startY = level === 1
+        ? Math.floor(state.rows * 0.45)
+        : Math.max(2, Math.floor(Math.random() * (state.rows - 2)) + 1);
       state.drones.push({
         x: startX,
         y: startY,
         renderX: startX,
         renderY: startY,
         timer: 0,
-        interval: Math.max(0.28, 0.62 - level * 0.05),
+        interval: level === 1 ? 0.72 : Math.max(0.28, 0.62 - level * 0.05),
         lastDir: null,
         scanAngle: Math.random() * Math.PI * 2,
       });

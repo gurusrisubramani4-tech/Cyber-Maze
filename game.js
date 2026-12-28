@@ -72,6 +72,7 @@
     stealthStatus: "stealth", // stealth | caution | detected
     drones: [],
     particles: [],
+    floatingTexts: [],
     lastTime: 0,
     moveCooldown: 0,
     heldKeys: new Set(),
@@ -188,6 +189,7 @@
     state.trail = [];
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
     state.particles = [];
+    state.floatingTexts = [];
     state.collected = 0;
 
     // Place data nodes randomly on open cells excluding start & exit
@@ -353,13 +355,22 @@
     if (dir === "bottom") state.player.y += 1;
     if (dir === "left") state.player.x -= 1;
 
-    // Collect data nodes
+    // Collect data packets
     for (const node of state.nodes) {
       if (!node.collected && node.x === state.player.x && node.y === state.player.y) {
         node.collected = true;
         state.collected += 1;
-        state.score += 100 * state.level;
+        const points = 100 * state.level;
+        state.score += points;
         spawnParticles(node.x, node.y, COLORS.node, 14);
+        state.floatingTexts.push({
+          x: state.mazePadding + (node.x + 0.5) * state.cellSize,
+          y: state.mazePadding + (node.y + 0.35) * state.cellSize,
+          text: `+${points}`,
+          life: 0.75,
+          maxLife: 0.75,
+          color: "#e8b4ff",
+        });
         saveBest();
         updateHud();
       }
@@ -512,6 +523,17 @@
       p.y += p.vy * dt;
       p.vx *= 0.94;
       p.vy *= 0.94;
+    }
+
+    // Update floating score popups
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        state.floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y -= 36 * dt;
     }
   }
 
@@ -844,6 +866,21 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating score popups
+    for (const ft of state.floatingTexts) {
+      const alpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = "#a855f7";
+      ctx.shadowBlur = 10;
+      ctx.font = `700 ${Math.max(12, Math.floor(state.cellSize * 0.28))}px ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
   }

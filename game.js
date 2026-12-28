@@ -277,7 +277,7 @@
         renderX: startX,
         renderY: startY,
         timer: 0,
-        interval: level === 1 ? 0.72 : Math.max(0.28, 0.62 - level * 0.05),
+        interval: level === 1 ? 0.78 : Math.max(0.32, 0.64 - level * 0.045),
         lastDir: null,
         scanAngle: Math.random() * Math.PI * 2,
         scanDir: i % 2 === 0 ? 1 : -1,
@@ -563,6 +563,15 @@
     state.stealthStatus = caution ? "caution" : "stealth";
     if (caution && prevStatus !== "caution") {
       playSound("alert");
+    } else if (!caution && prevStatus === "caution") {
+      state.floatingTexts.push({
+        x: state.mazePadding + (state.player.x + 0.5) * state.cellSize,
+        y: state.mazePadding + (state.player.y + 0.25) * state.cellSize,
+        text: "EVADED",
+        life: 0.85,
+        maxLife: 0.85,
+        color: "#39ff88",
+      });
     }
   }
 
@@ -1079,6 +1088,16 @@
     ctx.restore();
 
     ctx.restore();
+
+    // Danger-zone edge pulse when player is in caution state
+    if (state.stealthStatus === "caution" && state.mode === "playing") {
+      const pulseAlpha = 0.16 + Math.sin(state.pulse * 3) * 0.1;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 77, 46, ${pulseAlpha + 0.28})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, size - 8, size - 8);
+      ctx.restore();
+    }
 
     // Particles
     for (const p of state.particles) {

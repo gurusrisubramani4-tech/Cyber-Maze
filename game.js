@@ -391,9 +391,12 @@
       saveBest();
       spawnParticles(state.exit.x, state.exit.y, COLORS.exitOpen, 22);
       updateHud();
+      const clearSec = Math.floor(state.elapsedMs / 1000);
+      const clearMin = String(Math.floor(clearSec / 60)).padStart(2, "0");
+      const clearRemSec = String(clearSec % 60).padStart(2, "0");
       showOverlay(
         `SECTOR ${state.level} CLEARED`,
-        `Exit portal breached! Score: ${state.score}. Ready for Sector ${state.level + 1}?`,
+        `Exit portal breached! Score: ${state.score} · Time: ${clearMin}:${clearRemSec}. Ready for Sector ${state.level + 1}?`,
         "NEXT SECTOR",
         "level_clear"
       );

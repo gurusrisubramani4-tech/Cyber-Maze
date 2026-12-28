@@ -25,7 +25,9 @@
 }
 
 body {
-  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   color: var(--text);
   background:
@@ -39,14 +41,16 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 18px;
+  padding: 12px 16px;
 }
 
 .app {
-  width: min(100%, 760px);
+  width: min(100%, 820px);
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
 }
 
 .hud {
@@ -126,12 +130,14 @@ body {
 .stage {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 10px;
+  min-height: 0;
 }
 
 .canvas-wrap {
   position: relative;
-  width: 100%;
+  width: min(100%, calc(100vh - 156px), 700px);
   aspect-ratio: 1 / 1;
   background: #040916;
   border: 1.5px solid rgba(0, 229, 255, 0.5);
@@ -407,6 +413,7 @@ canvas {
 }
 
 .controls-bar {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

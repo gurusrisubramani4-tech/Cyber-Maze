@@ -56,8 +56,11 @@
     cols: 11,
     rows: 11,
     cellSize: 60,
+    mazePadding: 14,
+    boardSize: 720,
     grid: [],
-    player: { x: 0, y: 0, vx: 0, vy: 0 },
+    entrance: { x: 0, y: 0 },
+    player: { x: 0, y: 0, renderX: 0, renderY: 0 },
     exit: { x: 0, y: 0 },
     nodes: [],
     collected: 0,
@@ -134,13 +137,26 @@
     return grid;
   }
 
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const cssSize = Math.max(240, Math.floor(Math.min(rect.width, rect.height) || 720));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(cssSize * dpr);
+    canvas.height = Math.floor(cssSize * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    state.boardSize = cssSize;
+    state.mazePadding = Math.max(10, Math.floor(cssSize * 0.025));
+    state.cellSize = (cssSize - state.mazePadding * 2) / state.cols;
+  }
+
   function setupLevel(level) {
     state.level = level;
     const size = Math.min(19, 9 + level * 2);
     state.cols = size;
     state.rows = size;
-    state.cellSize = canvas.width / size;
+    resizeCanvas();
     state.grid = generateMaze(state.cols, state.rows);
+    state.entrance = { x: 0, y: 0 };
     state.player = { x: 0, y: 0, renderX: 0, renderY: 0 };
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
     state.particles = [];
@@ -245,8 +261,9 @@
   }
 
   function spawnParticles(cellX, cellY, color, count = 12) {
-    const cx = (cellX + 0.5) * state.cellSize;
-    const cy = (cellY + 0.5) * state.cellSize;
+    const pad = state.mazePadding;
+    const cx = pad + (cellX + 0.5) * state.cellSize;
+    const cy = pad + (cellY + 0.5) * state.cellSize;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const speed = 35 + Math.random() * 90;
@@ -264,9 +281,13 @@
   }
 
   function canMove(x, y, dir) {
+    if (x < 0 || y < 0 || x >= state.cols || y >= state.rows) return false;
     const cell = state.grid[y]?.[x];
-    if (!cell) return false;
-    return !cell.walls[dir];
+    if (!cell || cell.walls[dir]) return false;
+
+    const nextX = x + (dir === "right" ? 1 : dir === "left" ? -1 : 0);
+    const nextY = y + (dir === "bottom" ? 1 : dir === "top" ? -1 : 0);
+    return nextX >= 0 && nextY >= 0 && nextX < state.cols && nextY < state.rows;
   }
 
   function tryMovePlayer(dir) {
@@ -403,36 +424,57 @@
 
   function draw() {
     const cs = state.cellSize;
+    const pad = state.mazePadding;
+    const size = state.boardSize;
 
     // Dark navy radial background
     const bgGrad = ctx.createRadialGradient(
-      canvas.width * 0.5,
-      canvas.height * 0.5,
+      size * 0.5,
+      size * 0.5,
       cs,
-      canvas.width * 0.5,
-      canvas.height * 0.5,
-      canvas.width * 0.72
+      size * 0.5,
+      size * 0.5,
+      size * 0.72
     );
     bgGrad.addColorStop(0, COLORS.bgDeep);
     bgGrad.addColorStop(1, COLORS.bg);
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, size, size);
 
-    // Digital grid backdrop with purple cross-accents
+    ctx.save();
+    ctx.translate(pad, pad);
+
+    const gridW = state.cols * cs;
+    const gridH = state.rows * cs;
+
+    // Digital grid backdrop
     ctx.strokeStyle = COLORS.gridLine;
     ctx.lineWidth = 1;
     for (let x = 0; x <= state.cols; x++) {
       ctx.beginPath();
       ctx.moveTo(x * cs, 0);
-      ctx.lineTo(x * cs, canvas.height);
+      ctx.lineTo(x * cs, gridH);
       ctx.stroke();
     }
     for (let y = 0; y <= state.rows; y++) {
       ctx.beginPath();
       ctx.moveTo(0, y * cs);
-      ctx.lineTo(canvas.width, y * cs);
+      ctx.lineTo(gridW, y * cs);
       ctx.stroke();
     }
+
+    // Entrance marker
+    const inX = (state.entrance.x + 0.5) * cs;
+    const inY = (state.entrance.y + 0.5) * cs;
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 229, 255, 0.16)";
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.55)";
+    ctx.lineWidth = Math.max(1.5, cs * 0.045);
+    ctx.beginPath();
+    ctx.rect(state.entrance.x * cs + cs * 0.14, state.entrance.y * cs + cs * 0.14, cs * 0.72, cs * 0.72);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
     // Neon blue pathway traces along open corridors
     ctx.save();
@@ -599,6 +641,8 @@
     ctx.fill();
     ctx.restore();
 
+    ctx.restore();
+
     // Particles
     for (const p of state.particles) {
       const alpha = Math.max(0, p.life / p.maxLife);
@@ -681,6 +725,8 @@
   });
 
   restartBtn.addEventListener("click", () => startNewRun(state.selectedLevel));
+
+  window.addEventListener("resize", resizeCanvas);
 
   // Initialize first preview maze
   setupLevel(1);

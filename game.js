@@ -57,6 +57,7 @@
     score: 0,
     best: Number(localStorage.getItem(BEST_KEY) || 0),
     elapsedMs: 0,
+    remainingMs: 60000,
     cols: 11,
     rows: 11,
     cellSize: 60,
@@ -191,6 +192,7 @@
     state.particles = [];
     state.floatingTexts = [];
     state.collected = 0;
+    state.remainingMs = (60 + (level - 1) * 15) * 1000;
 
     // Place data nodes randomly on open cells excluding start & exit
     const nodeCount = Math.min(16, 4 + level * 2);
@@ -236,10 +238,11 @@
     scoreEl.textContent = String(state.score);
     bestEl.textContent = String(state.best);
 
-    const totalSec = Math.floor(state.elapsedMs / 1000);
+    const totalSec = Math.max(0, Math.ceil(state.remainingMs / 1000));
     const min = String(Math.floor(totalSec / 60)).padStart(2, "0");
     const sec = String(totalSec % 60).padStart(2, "0");
     timeEl.textContent = `${min}:${sec}`;
+    timeEl.style.color = totalSec <= 15 ? "#ff4d2e" : totalSec <= 25 ? "#ffb800" : "";
 
     if (stealthEl) {
       stealthEl.textContent = state.stealthStatus.toUpperCase();
@@ -475,7 +478,21 @@
 
     if (state.mode === "playing") {
       state.elapsedMs += dt * 1000;
+      state.remainingMs = Math.max(0, state.remainingMs - dt * 1000);
       updateHud();
+
+      if (state.remainingMs <= 0) {
+        state.stealthStatus = "detected";
+        saveBest();
+        updateHud();
+        showOverlay(
+          "TIME EXPIRED",
+          `Security lockdown engaged before you reached the exit on Sector ${state.level}. Final score: ${state.score}.`,
+          "RETRY RUN",
+          "game_over"
+        );
+        return;
+      }
 
       // Smooth player movement while holding a key
       state.moveCooldown = Math.max(0, state.moveCooldown - dt);

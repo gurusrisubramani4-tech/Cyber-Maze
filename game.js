@@ -233,6 +233,9 @@
         interval: level === 1 ? 0.72 : Math.max(0.28, 0.62 - level * 0.05),
         lastDir: null,
         scanAngle: Math.random() * Math.PI * 2,
+        scanDir: i % 2 === 0 ? 1 : -1,
+        flipTimer: 2 + Math.random() * 2,
+        patrolMode: i % 2 === 0 ? "sweep" : "track",
       });
     }
 
@@ -514,7 +517,24 @@
     const opposite = { top: "bottom", bottom: "top", left: "right", right: "left" };
     const preferred = dirs.filter((d) => d !== opposite[drone.lastDir]);
     const pool = preferred.length > 0 ? preferred : dirs;
-    const dir = pool[Math.floor(Math.random() * pool.length)];
+
+    let dir;
+    if (drone.alert || drone.patrolMode === "track") {
+      // Bias movement toward player's axis when alerted or on tracking patrol
+      const dx = state.player.x - drone.x;
+      const dy = state.player.y - drone.y;
+      const scored = pool.map((d) => {
+        const nx = drone.x + (d === "right" ? 1 : d === "left" ? -1 : 0);
+        const ny = drone.y + (d === "bottom" ? 1 : d === "top" ? -1 : 0);
+        return { d, dist: Math.abs(state.player.x - nx) + Math.abs(state.player.y - ny) };
+      });
+      scored.sort((a, b) => a.dist - b.dist);
+      dir = Math.random() < 0.65 && (Math.abs(dx) + Math.abs(dy) <= 4)
+        ? scored[0].d
+        : pool[Math.floor(Math.random() * pool.length)];
+    } else {
+      dir = pool[Math.floor(Math.random() * pool.length)];
+    }
 
     if (dir === "top") drone.y -= 1;
     if (dir === "right") drone.x += 1;
@@ -560,11 +580,19 @@
         state.moveCooldown = 0.11;
       }
 
-      // Move scanning bots & rotate radar sweep
+      // Move scanning bots, change scan directions & react to proximity
       for (const drone of state.drones) {
-        drone.scanAngle += dt * 2.6;
+        drone.flipTimer -= dt;
+        if (drone.flipTimer <= 0) {
+          drone.scanDir *= -1;
+          drone.flipTimer = 1.8 + Math.random() * 2.2;
+        }
+        const scanSpeed = drone.alert ? 5.2 : 2.6;
+        drone.scanAngle += dt * scanSpeed * drone.scanDir;
+
+        const stepInterval = drone.alert ? drone.interval * 0.72 : drone.interval;
         drone.timer += dt;
-        if (drone.timer >= drone.interval) {
+        if (drone.timer >= stepInterval) {
           drone.timer = 0;
           stepDrone(drone);
           checkDroneCollision();
